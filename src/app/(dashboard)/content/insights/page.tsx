@@ -1,4 +1,6 @@
 "use client";
+import { platformName } from "@/lib/workspace-labels";
+
 
 import React, { Suspense } from "react";
 import { BarChart3, FileText, PenLine, Send, Sparkles, Trophy } from "lucide-react";
@@ -198,7 +200,7 @@ function InsightsContent() {
               </div>
               <BreakdownList
                 items={platformItems}
-                getLabel={(platform) => platform}
+                getLabel={platformName}
                 getColor={() => "var(--color-primary)"}
               />
             </section>

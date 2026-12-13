@@ -1,7 +1,7 @@
 /**
  * 网页扫码配对。
  *
- * 流程：电脑端 genilink.cn 显示登录二维码（内含明文 pairToken）→
+ * 流程：电脑端 genilink.cn 显示配对码（内含明文 pairToken）→
  * 本页 wx.scanCode 识别 → 校验格式 → 携 pairToken 进入手机号验证
  * （pages/login/login）→ 验证通过后由 login 页调用
  * POST /auth/binding/pair/confirm 完成配对。
@@ -19,8 +19,7 @@ Page({
   onLoad(query) {
     this.returnFrom = query.from || 'pair';
     this.checkId = query.checkId || '';
-    // 进入即拉起扫码，减少一步点击。
-    this.startScan();
+    // 用户确认网页端已显示配对码后再打开相机。
   },
 
   startScan() {
@@ -50,7 +49,7 @@ Page({
     // 网页二维码内为明文 pairToken；兼容「pair:」前缀写法。
     const pairToken = text.indexOf(PAIR_PREFIX) === 0 ? text.slice(PAIR_PREFIX.length) : text;
     if (pairToken.length < 8 || /\s/.test(pairToken)) {
-      this.invalid('这不是 GeniLink 网页端的登录二维码');
+      this.invalid('这不是 GeniLink 网页端的配对码');
       return;
     }
     this.setData({ busy: true });
@@ -64,7 +63,7 @@ Page({
   invalid(message: string) {
     wx.showModal({
       title: '无法配对',
-      content: message + '，请在电脑端打开 genilink.cn/quick-checks 并使用页面上的登录二维码。',
+      content: message + '，请在电脑端打开 genilink.cn/quick-checks 并使用页面上的配对码。',
       showCancel: false,
       confirmText: '知道了'
     });

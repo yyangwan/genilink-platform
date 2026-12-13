@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     <InfoPage
       eyebrow="隐私政策"
       title="隐私政策"
-      description="以下内容为基础隐私说明，正式上线前应结合实际数据流、第三方服务和部署环境进行法务审阅。"
+      description="了解账号、项目和分析数据的使用方式。如有疑问，请联系 support@genilink.cn。"
       sections={[
         {
           title: "我们收集的信息",
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         },
         {
           title: "第三方服务",
-          body: "部分分析能力可能依赖模型服务、抓取服务或基础设施服务。正式上线前应明确列出第三方服务和数据处理边界。",
+          body: "部分分析能力可能依赖模型服务、抓取服务或基础设施服务。如需了解具体服务涉及的数据，请联系支持团队。",
         },
       ]}
     />

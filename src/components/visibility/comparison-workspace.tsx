@@ -109,12 +109,14 @@ function Radar({ own, other }: { own: VisibilityScore | null; other: VisibilityS
 function BrandComparison(props: RenderProps) {
   const { report, values, projectId, run, onIdentity, onQuestionReview, loading } = props;
   const [axis, setAxis] = useState<'platform' | 'scenario'>('scenario');
+  const [behindOnly, setBehindOnly] = useState(false);
   const [showRules, setShowRules] = useState(false);
   if (!report.brands) return null;
   const { own, pair, coverage, brands, gaps, matrices, observations_available: available } = report.brands;
   const names = new Map(report.targets.map(row => [row.target_id, row.name]));
   const left = names.get(values.own) || '自有品牌', right = names.get(values.comparison) || '对比品牌';
   const questions = new Map(report.questions.map(row => [row.id, row]));
+  const rows = matrices[axis].filter(row => !behindOnly || (row.own != null && row.other != null && row.other > row.own));
   const openQuestion = (id: string, platform: string) => setTaskScope(projectId, {
     own: values.own, comparison: values.comparison, platform, action: '', opportunity: '',
   }, { view: 'platforms', question: id, auditId: run.audit_id, runId: run.id, fromBrandPlatform: values.platform });
@@ -159,15 +161,16 @@ function BrandComparison(props: RenderProps) {
           <button type="button" aria-pressed={axis === 'scenario'} onClick={() => setAxis('scenario')}>按场景</button>
           <button type="button" aria-pressed={axis === 'platform'} onClick={() => setAxis('platform')}>按平台</button>
         </div></div>
-      {matrices[axis].length ? <div className="comparison-table"><table className="citation-table">
+      <label className="gap-filter"><input type="checkbox" checked={behindOnly} onChange={e => setBehindOnly(e.target.checked)} /> 只看落后项</label>
+      {rows.length ? <div className="comparison-table"><table className="citation-table">
         <thead><tr><th>{axis === 'platform' ? '平台' : '场景'}</th><th>{left}</th><th>{right}</th><th>对比品牌分差</th><th>共同样本</th><th>代表问题</th></tr></thead>
-        <tbody>{matrices[axis].map(row => {
+        <tbody>{rows.map(row => {
           const best = gaps.find(item => axis === 'platform' ? item.platform === row.key : (questions.get(item.question_id)?.scenario ?? null) === row.key);
           const difference = row.own != null && row.other != null ? row.other - row.own : null;
           return <tr key={row.key || 'unreviewed'}><td>{axis === 'platform' && row.key ? <AiPlatformLabel platform={row.key} iconSize={16} /> : scenarioName(row.key || '')}</td>
             <td>{display(row.own)}</td><td>{display(row.other)}</td><td>{difference && difference > 0 ? '+' : ''}{display(difference)}</td><td>{row.common} / {row.planned}</td>
             <td>{best ? <button type="button" className="citation-link" onClick={() => openQuestion(best.question_id, best.platform)}>{questions.get(best.question_id)?.prompt} ↗</button> : '—'}</td></tr>;
-        })}</tbody></table></div> : <p className="citation-empty">当前范围暂无可评分数据。</p>}
+        })}</tbody></table></div> : <p className="citation-empty">{behindOnly ? '当前范围没有可确认的落后项。' : '当前范围暂无可评分数据。'}</p>}
     </section>
     {showRules && <ReadingDrawer title="品牌评分依据" closeLabel="关闭评分依据" onClose={() => setShowRules(false)}>
       <p>品牌出现 25%、推荐强度 40%、推荐位置 15%、选择理由 20%。先按平台汇总有效样本，再对有分平台等权。品牌分差使用双方共同可评分的样本。</p>
@@ -195,6 +198,14 @@ function PlatformComparison(props: RenderProps & { requestedQuestion: string | n
   const detail = loading ? null : report.detail;
   const question = detail?.question;
   const samples = detail?.samples || [];
+  const targetName = (id: string, fallback: string) => report.targets.find(target => target.target_id === id)?.name || fallback;
+  function verdict(sample: (typeof samples)[number], id: string) {
+    if (!id) return '未选择品牌';
+    if (!sample.response_id) return '未取得回答';
+    const match = sample.findings.find(finding => finding.target_id === id);
+    if (!match) return sample.absent_targets?.includes(id) ? '未提及' : sample.analysis_ready ? '待核实' : '待分析';
+    return (recommendations[match.recommendation] || '待核实') + (match.rank == null ? '' : ' · 第 ' + match.rank + ' 位');
+  }
   const sources = samples.flatMap(sample => sample.sources.map(source => ({ sample, source })));
   const withReference = new Set(sources.map(row => row.sample.response_id)).size;
   const support = new Set(sources.filter(row => row.source.evidence.some(proof => proof.relation === 'supports')).map(row => row.sample.response_id)).size;
@@ -229,7 +240,7 @@ function PlatformComparison(props: RenderProps & { requestedQuestion: string | n
   return <div className="comparison-workspace">
     <section className="citation-panel citation-pad">
       <div className="comparison-heading"><div><h2>问题与样本</h2>{question && <p className="citation-muted">{scenarioName(question.scenario || '')} · 已取得 {samples.filter(row => row.response_id).length} / {samples.length} 份回答</p>}</div>
-        <button type="button" className="citation-link" onClick={back}>返回品牌发现对比 ↗</button></div>
+        <button type="button" className="citation-link" onClick={back}>返回品牌竞争分析 ↗</button></div>
       <label className="comparison-question">对照提示词<select value={question?.id || requestedQuestion || ''} onChange={event =>
         setTaskScope(projectId, { opportunity: '', action: '' }, { question: event.target.value })}>
         <option value="">选择问题</option>
@@ -237,9 +248,19 @@ function PlatformComparison(props: RenderProps & { requestedQuestion: string | n
         {report.questions.map(item => <option value={item.id} key={item.id}>{item.prompt}</option>)}
       </select></label>
       <Filters {...props} />
-      {!!samples.length && <ul className="comparison-samples" aria-label="各平台采集情况">{samples.map((sample, i) => <li key={sample.sample_id || i}>
-        <AiPlatformLabel platform={sample.platform} iconSize={17} />{tag(statuses[sample.status] || '未取得回答', sample.status === 'received' ? 'is-good' : 'is-warning')}
-      </li>)}</ul>}
+      {!!samples.length && <div className="comparison-table answer-matrix">
+        <table className="citation-table" aria-label="各平台采集情况"><thead><tr>
+          <th>AI 平台</th><th>采集状态</th><th>{targetName(values.own, '自有品牌')}</th>
+          <th>{targetName(values.comparison, '对比品牌')}</th><th>引用来源</th><th>回答</th>
+        </tr></thead><tbody>{samples.map((sample, i) => <tr key={sample.sample_id || i}>
+          <td><AiPlatformLabel platform={sample.platform} iconSize={17} /></td>
+          <td>{tag(statuses[sample.status] || '未取得回答', sample.status === 'received' ? 'is-good' : 'is-warning')}</td>
+          <td data-label={targetName(values.own, '自有品牌')}>{verdict(sample, values.own)}</td>
+          <td data-label={targetName(values.comparison, '对比品牌')}>{verdict(sample, values.comparison)}</td>
+          <td data-label="引用来源">{sample.response_id ? sample.sources.length : '—'}</td>
+          <td>{sample.response_id ? <button type="button" className="citation-link" onClick={() => onOpenContent('answer', sample.response_id!, '同题原始回答')}>查看原文</button> : '—'}</td>
+        </tr>)}</tbody></table>
+      </div>}
       {loading ? <p role="status" className="citation-muted">正在读取这道题的推荐和引用…</p> : !question && <p className="citation-empty">{requestedQuestion ? '请重新选择这个分析版本中的问题。' : '当前范围没有可对照的问题。'}</p>}
     </section>
     {question && <>
@@ -247,8 +268,9 @@ function PlatformComparison(props: RenderProps & { requestedQuestion: string | n
         <div className="comparison-heading"><div><h2>推荐结果与选择依据</h2><p className="citation-muted">各平台在这道题中明确写出的选择条件</p></div></div>
         {!!criteria.size && <div className="comparison-condition">{[...criteria].map(([kind, platforms]) => <div key={kind}><strong>{kinds[kind] || kind}</strong>
           {[...platforms].map(platform => <AiPlatformLabel key={platform} platform={platform} iconSize={14} />)}</div>)}</div>}
-        <div className="comparison-platform-grid">{samples.map((sample, index) => <article key={sample.sample_id || index} className={`comparison-card ${sample.platform === values.platform ? 'comparison-focused' : ''}`}>
-          <div className="comparison-heading"><AiPlatformLabel platform={sample.platform} iconSize={20} />{tag(statuses[sample.status] || '未取得回答')}</div>
+        <h3 className="answer-title">回答详情</h3>
+      <div className="comparison-platform-grid">{samples.map((sample, index) => <article key={sample.sample_id || index} className={`comparison-card ${sample.platform === values.platform ? 'comparison-focused' : ''}`}>
+          <div className="comparison-heading answer-heading"><AiPlatformLabel platform={sample.platform} iconSize={20} />{tag(sample.status === 'received' && sample.response_id ? '已入库' : statuses[sample.status] || '未取得回答', sample.status === 'received' && sample.response_id ? 'is-good' : 'is-warning')}</div>
           {sample.search_mode && <p className="citation-muted">{sample.search_mode === 'enabled' ? '搜索开启' : sample.search_mode === 'disabled' ? '搜索关闭' : '搜索状态待核对'}</p>}
           {!sample.findings.length && <p className="citation-muted">{sample.response_id ? sample.analysis_ready ? '暂无可核对的品牌推荐结论。' : '回答已取得，推荐分析尚不可用。' : '本平台没有可用回答。'}</p>}
           {sample.findings.map(finding => <div key={finding.entity_id} className={`comparison-finding ${[values.own, values.comparison].includes(finding.target_id || '') ? 'comparison-selected' : ''}`}>

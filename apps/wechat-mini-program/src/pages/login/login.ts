@@ -116,6 +116,12 @@ Page<LoginData>({
     this.setData({ agreePrivacy: !this.data.agreePrivacy });
   },
 
+  onReadTerms() {
+    wx.showModal({title:'智链服务条款',content:"服务范围\n智链提供官网分析、AI 可见性审计、竞品对比、内容洞察和相关报告能力。具体可用功能以账户权限和订阅配置为准。\n\n用户责任\n用户应确保提交分析的网站、品牌、项目和内容信息具有合法使用权，不得将平台用于违法、侵权或绕过第三方限制的用途。\n\n分析结果\n平台输出的评分、建议和报告用于辅助决策，不构成保证性承诺。用户应结合自身业务判断后再执行优化动作。\n\n服务变更\n平台可能根据产品迭代、上游平台变化和安全要求调整功能、额度和可用范围，并会尽量提前通知受影响用户。\n\nsupport@genilink.cn",showCancel:false,confirmText:'关闭'});
+  },
+  onReadPrivacy() {
+    wx.showModal({title:'智链隐私政策',content:"我们收集的信息\n为了提供分析服务，平台可能处理用户账号信息、工作区信息、项目配置、官网 URL、品牌信息和分析结果快照。\n\n信息用途\n相关信息用于创建项目、执行官网分析、生成审计报告、提供内容洞察、维护服务安全以及改进产品质量。\n\n数据保护\n平台应通过访问控制、租户隔离、日志审计和必要的安全策略保护用户数据，避免未经授权的访问或泄露。\n\n第三方服务\n部分分析能力可能依赖模型服务、抓取服务或基础设施服务。如需了解具体服务涉及的数据，请联系支持团队。\n\nsupport@genilink.cn",showCancel:false,confirmText:'关闭'});
+  },
   onOpenWechatPrivacy() {
     if (!wx.openPrivacyContract) {
       this.setData({ errorText: '可在微信小程序右上角查看隐私保护指引' });

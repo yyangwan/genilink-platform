@@ -32,3 +32,13 @@
 .task-workspace button:not(:disabled), .task-workspace a, .task-workspace input[type=checkbox] { cursor: pointer; }.task-workspace button:disabled { cursor: not-allowed; opacity: .45; }.task-workspace :is(button, select, textarea, input, summary):focus-visible { outline: 2px solid var(--citation-teal, var(--color-primary)); outline-offset: 3px; }
 @media (max-width: 900px) { .task-card-grid { grid-template-columns: 1fr; }.task-scope-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .task-scope-grid, .task-diff-pair { grid-template-columns: 1fr; }.task-priority-choice { display: grid; }.task-priority-choice label { flex: auto; }.task-kv > div { grid-template-columns: 1fr; gap: 5px; }.task-current h2 { font-size: 19px; } }
+
+.task-layout {display:flex;align-items:center;gap:4px;margin:14px 0;font-size:13px;color:var(--text-secondary)}
+.task-layout span {margin-right:auto}
+.task-layout button {padding:6px 13px;border-radius:8px}
+.task-layout button[aria-pressed=true] {background:var(--color-primary-dim);color:var(--color-primary);font-weight:600}
+.task-card-grid.task-list {grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width: 960px){
+ .task-list .task-card {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 30px;align-items:center}
+ .task-list .citation-section-head {grid-column:1/-1}
+}

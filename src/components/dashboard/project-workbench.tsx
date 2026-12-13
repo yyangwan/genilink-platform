@@ -14,6 +14,7 @@ import { intelligenceUrl } from '@/lib/visibility/analysis-scope';
 import { SCENARIOS, type Scenario } from '@/lib/visibility/scenarios';
 import { captureHref, type AuditCaptureSummary, type AuditScoreReport, type VisibilityRecommendation } from '@/lib/visibility/v4-audit';
 import type { ContentSummary } from '@/types/dashboard';
+import { AuditHistory } from './audit-history';
 import './workbench.css';
 
 interface PublishedReport extends AuditScoreReport {
@@ -253,7 +254,7 @@ function IssuesCard({ audit, state, destination, collectHref, latestInsight }: {
   }
   if (capture?.analysis?.state === 'failed') {
     const reason = capture.analysis.failure_reason === 'analysis_interrupted' ? '分析运行中断。' : '本次分析未能完成。';
-    issues.push({ title: '分析失败', summary: `${reason}已保留 ${capture.capture?.received ?? 0} 份回答，可在审计洞察中处理。`, href: latestInsight, label: '查看分析状态' });
+    issues.push({ title: '分析失败', summary: `${reason}已保留 ${capture.capture?.received ?? 0} 份回答，可在分析报告中处理。`, href: latestInsight, label: '查看分析状态' });
   }
   const identities = report?.targets.filter(target => ['unresolved', 'observed_name', 'source_only'].includes(target.identity_method) && target.identity_status !== 'confirmed') ?? [];
   if (identities.length) {
@@ -371,7 +372,7 @@ export function ProjectWorkbench({ projectId, projectName }: { projectId: string
   return <div className="workbench">
     <PageHeader title="工作台" subtitle={subtitle || '当前项目的品牌表现与优化进展'} actions={<>
       <Link className="dashboard-button dashboard-button--secondary" href={collectHref}>查看采集 <span aria-hidden="true">↗</span></Link>
-      <Link className="dashboard-button dashboard-button--primary" href={destination('overview')}>查看审计洞察 <span aria-hidden="true">↗</span></Link>
+      <Link className="dashboard-button dashboard-button--primary" href={destination('overview')}>查看分析报告 <span aria-hidden="true">↗</span></Link>
     </>} />
     {(captureLabel || analysis || showPrevious) && <div className="workbench-status" aria-label="最新审计状态">
       <span>{showPrevious ? '新审计' : '审计'} #{latestId}</span>
@@ -380,6 +381,7 @@ export function ProjectWorkbench({ projectId, projectName }: { projectId: string
       {showPrevious && <TextLink href={latestInsight}>查看新审计</TextLink>}
     </div>}
     {auditState.error && audit && <Notice retry={auditState.refetch} busy={auditState.loading}>审计状态暂未更新。当前保留上一次读取的结果。</Notice>}
+    <AuditHistory key={projectId} projectId={projectId} current={report}/>
     <div className="workbench-grid">
       <ScoreCard report={report} state={auditState} capture={capture} onDetails={() => openDetail('score')} />
       <PriorityCard report={report} state={auditState} destination={destination} onDetails={openDetail} />
@@ -393,7 +395,7 @@ export function ProjectWorkbench({ projectId, projectName }: { projectId: string
         <p>审计 #{report.audit_id}{report.rule_version && ` · 规则 ${report.rule_version}`}</p>
         {report.score.coverage && <p>已评分 {report.score.coverage.scored} / {report.score.coverage.planned} 个计分样本。缺失样本保留在覆盖范围中，评分基于有分平台等权汇总。</p>}
         <dl>{report.score.dimensions?.map(item => <div className="workbench-detail-dimension" key={item.dimension}><dt>{SCORE_DIMENSIONS[item.dimension] || item.dimension}</dt><dd>{item.points ?? '—'} / {item.weight}</dd></div>)}</dl>
-        <TextLink href={destination('overview')}>查看完整审计洞察</TextLink>
+        <TextLink href={destination('overview')}>查看完整分析报告</TextLink>
       </div>
     </ReadingDrawer>}
     {currentDetail && currentDetail !== 'score' && report && <RecommendationDetails key={currentDetail.id} item={currentDetail} report={report} projectId={projectId} destination={destination} close={() => setDrawer(null)} />}

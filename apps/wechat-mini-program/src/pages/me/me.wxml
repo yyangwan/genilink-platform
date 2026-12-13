@@ -16,9 +16,9 @@
 
   <!-- 配对 -->
   <view class="card">
-    <view class="card-title">电脑端配对</view>
-    <view class="hint">在电脑浏览器打开 {{webUrl}}，使用「微信小程序配对」二维码与本机绑定。</view>
-    <button class="plain-btn" bindtap="onGoPair">扫码配对</button>
+    <view class="card-title">关联微信小程序</view>
+    <view class="hint">在电脑浏览器打开 {{webUrl}}，选择「关联微信小程序」，验证原账号后打开配对码。</view>
+    <button class="plain-btn" bindtap="onGoPair">扫描配对码</button>
   </view>
 
   <!-- 环境信息（开发联调） -->

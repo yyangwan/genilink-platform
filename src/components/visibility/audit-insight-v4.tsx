@@ -187,8 +187,9 @@ export function AuditInsightV4({ projectId, legacy }: { projectId: string; legac
   };
   if (legacy && capture.data && capture.data.mode !== 'v4') return legacy;
   return <div className="audit-workspace citation-workspace audit-v4">
-    <header className="citation-page-head"><div><span>AUDIT INSIGHT</span><h1>审计洞察</h1><p>核对本次品牌表现、评分范围和可执行的优化方向。</p></div>
+    <header className="citation-page-head"><div><span>AUDIT INSIGHT</span><h1>分析报告</h1><p>核对本次品牌表现、评分范围和可执行的优化方向。</p></div>
       <div className="citation-page-actions">
+        {published && <button type="button" disabled={score.loading} className="dashboard-button dashboard-button--primary" onClick={() => window.print()}>打印 / 保存 PDF</button>}
         {auditId && <Link className="dashboard-button dashboard-button--secondary" href={captureHref(projectId, auditId)}>查看采集记录</Link>}
         <Link className="dashboard-button dashboard-button--secondary" href={'/audits?project=' + encodeURIComponent(projectId)}>历史审计</Link>
       </div>

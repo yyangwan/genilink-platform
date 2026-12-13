@@ -210,6 +210,7 @@ export interface SuggestionDetail {
 
 // ── Schedules ──
 export interface Schedule {
+  project_id?: string | number;
   id: number;
   cron_expression: string;
   is_active: boolean;

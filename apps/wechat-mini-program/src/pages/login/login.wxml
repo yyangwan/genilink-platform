@@ -1,4 +1,5 @@
 <view class="page">
+  <view class="hint small"><text class="link" bindtap="onReadTerms">服务条款</text>　<text class="link" bindtap="onReadPrivacy">隐私政策</text></view>
   <view class="card">
     <view class="card-title">登录智链</view>
 
@@ -52,11 +53,11 @@
       <view class="divider" wx:if="{{needTerms}}"></view>
       <view class="agree-row" wx:if="{{needTerms}}" bindtap="onToggleTerms">
         <view class="checkbox {{agreeTerms ? 'checked' : ''}}">{{agreeTerms ? '✓' : ''}}</view>
-        <view class="agree-text">我已阅读并同意<text class="link">《服务条款》</text>（版本 {{termsVersion}}）</view>
+        <view class="agree-text">我已阅读并同意<text class="link" catchtap="onReadTerms">《服务条款》</text>（版本 {{termsVersion}}）</view>
       </view>
       <view class="agree-row" wx:if="{{needTerms}}" bindtap="onTogglePrivacy">
         <view class="checkbox {{agreePrivacy ? 'checked' : ''}}">{{agreePrivacy ? '✓' : ''}}</view>
-        <view class="agree-text">我已阅读并同意<text class="link">《隐私政策》</text>（版本 {{privacyVersion}}）</view>
+        <view class="agree-text">我已阅读并同意<text class="link" catchtap="onReadPrivacy">《隐私政策》</text>（版本 {{privacyVersion}}）</view>
       </view>
       <view class="hint small" wx:if="{{needTerms}}">创建账号前需同时勾选以上两项。完整文本可在浏览器查看 genilink.cn/terms 和 genilink.cn/privacy。</view>
 
@@ -66,11 +67,11 @@
         loading="{{confirming}}"
         disabled="{{confirming || (needTerms && (!agreeTerms || !agreePrivacy))}}"
       >
-        {{needTerms ? '同意并创建账号' : '确认绑定并登录'}}
+        {{pairing ? '确认关联账号' : needTerms ? '同意并创建账号' : '确认绑定并登录'}}
       </button>
     </block>
 
     <view class="error" role="alert" wx:if="{{errorText}}">{{errorText}}</view>
-    <button class="plain-btn" wx:if="{{!pairing && (step === 'wechat' || step === 'phone')}}" bindtap="onGoPair" disabled="{{sending || confirming}}">关联已有账号 · 扫码配对</button>
+    <button class="plain-btn" wx:if="{{!pairing && (step === 'wechat' || step === 'phone')}}" bindtap="onGoPair" disabled="{{sending || confirming}}">关联微信小程序</button>
   </view>
 </view>

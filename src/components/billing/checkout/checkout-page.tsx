@@ -2,24 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  ShieldCheck,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Loader2, ShieldCheck } from 'lucide-react';
 import type { CheckoutSessionView } from '@/lib/billing/checkout/service';
 import type { BillingProvider } from '@/types/billing';
 import { formatCents } from '@/lib/billing/format';
 import { OrderSummary } from '@/components/billing/checkout/order-summary';
 import { CouponForm } from '@/components/billing/checkout/coupon-form';
 import { PaymentMethods } from '@/components/billing/checkout/payment-methods';
-import { AutoRenewOption, AUTO_RENEW_AGREEMENT_VERSION } from '@/components/billing/checkout/auto-renew-option';
+import {
+  AutoRenewOption,
+  AUTO_RENEW_AGREEMENT_VERSION,
+} from '@/components/billing/checkout/auto-renew-option';
 import { PaymentStage } from '@/components/billing/checkout/payment-stage';
 
-const POLL_INTERVAL_MS = 2500;
+import { PaymentInterrupted, usePaymentPolling } from '../payment-polling';
 
 type Props = {
   initialSession: CheckoutSessionView;
@@ -36,35 +32,27 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
   const [error, setError] = useState<string | null>(null);
   const accessSyncedRef = useRef(false);
 
-  const refreshSession = useCallback(async () => {
-    const response = await fetch(`/api/billing/checkout-sessions/${session.id}`, { cache: 'no-store' });
-    if (!response.ok) return null;
-    const data = (await response.json()) as { checkoutSession: CheckoutSessionView };
-    setSession(data.checkoutSession);
-    return data.checkoutSession;
-  }, [session.id]);
+  const refreshSession = useCallback(
+    async (signal?: AbortSignal) => {
+      const response = await fetch(`/api/billing/checkout-sessions/${session.id}`, {
+        cache: 'no-store',
+        signal,
+      });
+      if (!response.ok) return null;
+      const data = (await response.json()) as { checkoutSession: CheckoutSessionView };
+      if (signal?.aborted || data.checkoutSession?.id !== session.id) return null;
+      setSession(data.checkoutSession);
+      return data.checkoutSession;
+    },
+    [session.id],
+  );
 
-  // Polling indicator is DERIVED from the session status — the effect only
-  // runs the interval, no synchronous setState (remediation §4.11.3).
   const polling = session.status === 'processing';
-
-  // Poll while a payment attempt is in flight; pause when the tab is hidden
-  // (spec §14.3).
-  useEffect(() => {
-    if (session.status !== 'processing') return;
-
-    let timer: ReturnType<typeof setInterval> | null = null;
-
-    const tick = async () => {
-      if (document.hidden) return;
-      await refreshSession();
-    };
-
-    timer = setInterval(tick, POLL_INTERVAL_MS);
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [session.status, refreshSession]);
+  const query = useCallback(
+    async (signal: AbortSignal) => Boolean(await refreshSession(signal)),
+    [refreshSession],
+  );
+  const { pausedAt, resume } = usePaymentPolling(polling, query);
 
   // Sync billing access after completion so gated UI updates immediately.
   useEffect(() => {
@@ -89,10 +77,7 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
       : (availableProviders[0] ?? null);
 
   const recurringAvailable = useMemo(
-    () =>
-      effectiveProvider
-        ? Boolean(session.providerAvailability[effectiveProvider]?.autoRenew)
-        : false,
+    () => (effectiveProvider ? Boolean(session.providerAvailability[effectiveProvider]?.autoRenew) : false),
     [session.providerAvailability, effectiveProvider],
   );
 
@@ -182,17 +167,27 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/settings/billing" className="inline-flex items-center gap-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+        <Link
+          href="/settings/billing"
+          className="inline-flex items-center gap-2 text-sm"
+          style={{ color: 'var(--text-secondary)' }}
+        >
           <ArrowLeft className="h-4 w-4" />
           返回套餐
         </Link>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+        <span
+          className="inline-flex items-center gap-1.5 text-xs font-medium"
+          style={{ color: 'var(--text-muted)' }}
+        >
           <ShieldCheck className="h-3.5 w-3.5" />
           安全支付
         </span>
       </header>
 
-      <h1 className="mt-6 text-xl font-semibold" style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>
+      <h1
+        className="mt-6 text-xl font-semibold"
+        style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}
+      >
         收银台
       </h1>
 
@@ -249,7 +244,9 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
               style={{ borderColor: 'var(--border)', background: 'var(--bg-card)' }}
               aria-label="支付"
             >
-              <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>支付方式</h2>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                支付方式
+              </h2>
               <PaymentMethods
                 availability={session.providerAvailability}
                 selected={effectiveProvider}
@@ -270,7 +267,10 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
               />
 
               {error ? (
-                <p className="inline-flex items-start gap-1.5 text-xs leading-5" style={{ color: 'var(--color-error)' }}>
+                <p
+                  className="inline-flex items-start gap-1.5 text-xs leading-5"
+                  style={{ color: 'var(--color-error)' }}
+                >
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   {error}
                 </p>
@@ -296,7 +296,9 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
               ) : null}
             </section>
 
-            {session.status === 'processing' && session.payment ? (
+            {pausedAt ? (
+              <PaymentInterrupted id={session.payment?.id ?? session.id} at={pausedAt} resume={resume} />
+            ) : session.status === 'processing' && session.payment ? (
               <PaymentStage
                 provider={(session.payment.provider as BillingProvider) ?? null}
                 presentation={session.payment.presentation}
@@ -311,7 +313,10 @@ export function CheckoutPage({ initialSession, workspaceName }: Props) {
               />
             ) : null}
 
-            <p className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <p
+              className="inline-flex items-center gap-1.5 text-[11px]"
+              style={{ color: 'var(--text-muted)' }}
+            >
               <Clock className="h-3 w-3" />
               结算会话有效期至 {formatDateTime(session.expiresAt)}，超时需重新发起。
             </p>
@@ -364,7 +369,9 @@ function ResultCard(props: {
       ) : (
         <AlertTriangle className="mx-auto h-10 w-10" style={{ color: iconColor }} />
       )}
-      <h2 className="mt-4 text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>{props.title}</h2>
+      <h2 className="mt-4 text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+        {props.title}
+      </h2>
       {props.description ? (
         <p className="mx-auto mt-2 max-w-md text-sm leading-6" style={{ color: 'var(--text-secondary)' }}>
           {props.description}

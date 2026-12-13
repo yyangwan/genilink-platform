@@ -13,7 +13,7 @@ export default async function LinkWechatPage() {
       <header className="quick-checks__header">
         <Link href="/quick-checks" className="quick-checks__link quick-checks__back">← 返回官网快检</Link>
         <h1>关联微信小程序</h1>
-        <p className="quick-checks__muted">验证当前智链账号后，用智链小程序内的扫码入口扫配对码。</p>
+        <p className="quick-checks__muted">网页验证账号 → 显示配对码 → 小程序扫码 → 核对手机号并确认关联。</p>
       </header>
       <WebPairForm officialAvailable={Boolean(isWechatLoginServerEnabled()
         && process.env.WECHAT_MP_APPID && process.env.WECHAT_MP_SECRET && process.env.WECHAT_MP_TOKEN)} />

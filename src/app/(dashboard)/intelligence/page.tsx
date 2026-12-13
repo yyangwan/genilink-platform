@@ -1,4 +1,5 @@
 "use client";
+import { analysisLabels } from "@/lib/workspace-labels";
 import { AuditInsightV4 } from '@/components/visibility/audit-insight-v4';
 import { ScenarioPreferences } from '@/components/visibility/scenario-preferences';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -187,7 +188,7 @@ function IntelligenceContent({ currentProjectId }: { currentProjectId: string })
 
   return <div className="audit-workspace citation-workspace">
     <header className="citation-page-head">
-      <div><span>{viewMeta.eyebrow}</span><h1>{tab === 'entities' ? '品牌发现对比' : tab === 'platforms' ? '平台差异对照' : viewMeta.heading}</h1><p>{viewMeta.subtitle}</p></div>
+      <div><span>{viewMeta.eyebrow}</span><h1>{analysisLabels[tab] || viewMeta.heading}</h1><p>{viewMeta.subtitle}</p></div>
       <div className="citation-page-actions">
         <Link className="dashboard-button dashboard-button--secondary" href="/visibility">采集任务</Link>
         {(run?.audit_id || captureId) && <Link className="dashboard-button dashboard-button--secondary"

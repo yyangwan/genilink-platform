@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@genilink/design-tokens/dist/tokens.css";
 @import "./citation-workspace.css";
+@import "./workspace-controls.css";
+@import "./optimized-workspace.css";
 
 /* ========================================
    Tailwind theme integration

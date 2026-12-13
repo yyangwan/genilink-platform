@@ -59,6 +59,7 @@ function SourceObservations({ run, projectId, onOpenAnswer, onOpenSource, onRetr
     <section className="citation-panel citation-pad">
       <div className="citation-section-head"><div><h2>按文章归并，按观察追溯</h2><p className="citation-muted">同一文章的每个平台、回答、引用类型与正文版本各自保留。</p></div><span className="citation-tag">正文完整性单列</span></div>
       <div className="citation-filter-row">
+        <button type="button" className="dashboard-button dashboard-button--secondary" aria-pressed={filter.status === 'unavailable'} onClick={() => changeFilter('status', filter.status === 'unavailable' ? 'all' : 'unavailable')}>{filter.status === 'unavailable' ? '显示全部来源' : '仅看缺正文'} · {rows.filter(row => !readableSnapshot(row)).length}</button>
         <input aria-label="搜索来源文章" value={filter.query} onChange={event => changeFilter('query', event.target.value)} placeholder="搜索文章标题或地址" />
         {!scope && <select aria-label="筛选来源平台" value={filter.platform} onChange={event => changeFilter('platform', event.target.value)}><option value="">全部平台</option>{platforms.map(name => <option key={name} value={name}>{getAiPlatformLabel(name)}</option>)}</select>}
         <select aria-label="筛选来源状态或类型" value={filter.status} onChange={event => changeFilter('status', event.target.value)}>

@@ -13,7 +13,7 @@ export default function TermsPage() {
     <InfoPage
       eyebrow="服务条款"
       title="服务条款"
-      description="以下内容为基础服务条款说明，正式上线前应由法务根据实际服务范围、计费方式和数据处理流程审阅。"
+      description="了解智链的服务范围、使用要求与分析结果的适用边界。如有疑问，请联系 support@genilink.cn。"
       sections={[
         {
           title: "服务范围",

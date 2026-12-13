@@ -94,13 +94,13 @@ it('enters exactly the overview opportunity evidence and task without losing sco
 it('preserves scope across platform/source tabs and highlights a platform without hiding its peers', async () => {
   render(<IntelligencePage />); await screen.findByRole('region', { name: '本次优化机会' });
   await waitFor(() => expect(document.querySelector('.brand-score-conclusion > strong')).toHaveTextContent('60'));
-  fireEvent.click(screen.getByRole('button', { name: /平台差异对照/ }));
+  fireEvent.click(screen.getByRole('button', { name: /AI 平台对比/ }));
   await screen.findByText('问题与样本');
   expect(screen.getByLabelText('重点平台')).toHaveValue('qwen');
   expect(document.querySelectorAll('.comparison-card')).toHaveLength(2);
   fireEvent.change(screen.getByLabelText('重点平台'), { target: { value: 'doubao' } });
   await waitFor(() => expect(document.querySelector('.comparison-focused')?.textContent).toContain('豆包'));
-  fireEvent.click(screen.getByRole('button', { name: /来源文章库/ }));
+  fireEvent.click(screen.getByRole('button', { name: /引用来源库/ }));
   await screen.findByText(/本页保留所选平台与场景的全部来源/);
   expect(screen.queryByLabelText('筛选来源平台')).toBeNull();
   expect(readTaskScope(project)).toMatchObject({ own: 'registry:own', comparison: 'entity:rival', platform: 'doubao', scenario: 'implementation' });
@@ -110,7 +110,7 @@ it('preserves scope across platform/source tabs and highlights a platform withou
 it('drills into the exact question and clears prior citations and actions when switching questions', async () => {
   render(<IntelligencePage />);
   await screen.findByRole('region', { name: '本次优化机会' });
-  fireEvent.click(screen.getByRole('button', { name: /品牌发现对比/ }));
+  fireEvent.click(screen.getByRole('button', { name: /品牌竞争分析/ }));
   fireEvent.click(await screen.findByRole('button', { name: /查看同题推荐依据/ }));
   await screen.findByText('首题实施手册');
   expect(screen.getByLabelText('对照提示词')).toHaveValue(firstQuestion);
@@ -180,7 +180,7 @@ it('does not republish the same run and erase an opportunity when returning to o
   render(<IntelligencePage />);
   fireEvent.click((await screen.findAllByRole('button', { name: '核对这项机会的证据 →' }))[0]);
   await screen.findByRole('region', { name: '所选机会的原始证据' });
-  fireEvent.click(screen.getByRole('button', { name: /审计洞察/ }));
+  fireEvent.click(screen.getByRole('button', { name: /分析报告/ }));
   await screen.findByRole('region', { name: '本次优化机会' });
   fireEvent.change(screen.getByLabelText('目标平台'), { target: { value: 'qwen' } });
   await waitFor(() => expect(readTaskScope(project).opportunity).toBe('d'.repeat(64)));

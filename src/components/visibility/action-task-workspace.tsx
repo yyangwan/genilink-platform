@@ -30,6 +30,7 @@ export function TaskWorkspace({ run, projectId, readOnly = false, scopeControls 
   const location = useSyncExternalStore(subscribeTaskScope, () => window.location.search, () => '');
   const scope = useMemo(() => location ? readTaskScope(projectId, location) : emptyTaskScope, [location, projectId]);
   const priority = readPriority(projectId, location);
+  const [listMode, setListMode] = useState(false);
   const [queue, setQueue] = useState('all'), [visible, setVisible] = useState(20);
   const [collection, setCollection] = useState<{ key: string; page: OpportunityPage; plans: TaskPlan[]; writable: boolean } | null>(null);
   const [detail, setDetail] = useState<{ key: string; plan: TaskPlan } | null>(null), [refresh, setRefresh] = useState(0);
@@ -150,7 +151,12 @@ export function TaskWorkspace({ run, projectId, readOnly = false, scopeControls 
       {(data.page.status !== 'evaluated' || Object.keys(data.page.deferred_candidates || {}).length > 0 || !!data.page.deferred_task_count) && <p className="citation-notice citation-notice--warning">{!data.page.version ? '本分析版本尚未生成六类机会，请查看完成新版分析后的修订。' : data.page.status === 'needs_own_target' ? '尚未确认可用的自有品牌目标，请先核对项目品牌。' : '本次分析覆盖仍有未知或延后处理项，没有发现不等于没有优化空间。'} {data.page.deferred_task_count ? `另有 ${data.page.deferred_task_count} 项任务延后处理。` : ''}</p>}
       {data.page.registry_context_changed && <p className="citation-notice citation-notice--warning">当前品牌名单与本审计冻结范围不同。排序预览仍沿用原观察，请先核对品牌身份和分析版本。</p>}
       <div className="citation-tabs" role="tablist" aria-label="任务准备状态">{[['all', '全部机会'], ['review', '待审核'], ['preparation', '先准备材料或证据']].map(([value, text]) => <button type="button" role="tab" aria-selected={queue === value} key={value} onClick={() => { setQueue(value); setVisible(20); }}>{text}</button>)}</div>
-      <div className="task-card-grid">{filtered.slice(0, visible).map(row => <article key={row.id} className="citation-panel citation-pad task-card"><div className="citation-section-head"><small>{row.priority ? `优先序 ${row.priority.rank}` : '待核对'} · {row.kind_labels.join(' / ')}</small><span className="citation-tag">{taskStates[row.actionability]}</span></div>
+      <div className="task-layout" aria-label="任务展示方式" role="group">
+        <span>共 {filtered.length} 项</span>
+        <button type="button" aria-pressed={!listMode} onClick={() => setListMode(false)}>卡片</button>
+        <button type="button" aria-pressed={listMode} onClick={() => setListMode(true)}>列表</button>
+      </div>
+      <div className={listMode ? 'task-card-grid task-list' : 'task-card-grid'}>{filtered.slice(0, visible).map(row => <article key={row.id} className="citation-panel citation-pad task-card"><div className="citation-section-head"><small>{row.priority ? `优先序 ${row.priority.rank}` : '待核对'} · {row.kind_labels.join(' / ')}</small><span className="citation-tag">{taskStates[row.actionability]}</span></div>
         <h3>{row.task_pack?.deliverable || row.finding}</h3><div className="task-chip-row"><span>{name(row.own_target_id)}</span>{row.platforms.map(value => <AiPlatformLabel key={value} platform={value} />)}</div>
         <p className="task-observed"><b>本次观察</b>{row.finding}</p><p className="task-material">{row.task_pack?.missing_materials.length ? `待准备：${row.task_pack.missing_materials.join('；')}` : row.actionability === 'ready_for_review' ? '材料已有核对候选，仍需审核适用范围。' : '先核对身份、范围和证据条件。'}</p>
         <div className="task-meta">{row.task_pack?.delivery.asset_title || '交付对象待核对'} · {row.task_pack?.ai_targets.length || 0} 个平台场景目标</div>

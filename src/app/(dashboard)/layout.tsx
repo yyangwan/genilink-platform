@@ -34,7 +34,7 @@ export default async function DashboardLayout({
         }}
       >
         <ProjectProviderWrapper workspaceId={workspaceId}>
-          <ContextBar />
+          <Suspense fallback={null}><ContextBar /></Suspense>
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
             {children}
           </div>
