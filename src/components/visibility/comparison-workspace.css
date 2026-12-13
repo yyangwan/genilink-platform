@@ -65,3 +65,25 @@
   .comparison-score-layout, .comparison-platform-grid { grid-template-columns: minmax(0, 1fr); }
   .comparison-heading { flex-wrap: wrap; }
 }
+
+.answer-matrix { margin-top:16px; overflow-x:auto }
+.answer-matrix :is(td,th) { white-space:nowrap;vertical-align:middle }
+.answer-matrix td > span {vertical-align:middle}
+.answer-title {font-size:16px;font-weight:650;margin:20px 0 12px}
+.comparison-card .comparison-heading.answer-heading {display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;min-height:28px}
+.answer-heading > span {display:inline-flex;align-items:center;line-height:20px;margin:0}
+.answer-heading > span:first-child {font-weight:650}
+.gap-filter {display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0;color:var(--text-secondary)}
+
+@media (max-width: 740px) {
+  .answer-matrix .citation-table {display:block; min-width:0; width:100%}
+  .answer-matrix thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .answer-matrix tbody {display:grid;gap:12px}
+  .answer-matrix tr {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 10px;padding:12px;border:1px solid var(--border);border-radius:10px}
+  .answer-matrix .citation-table td {min-width:0;white-space:normal;padding:0;border:0;overflow-wrap:anywhere}
+  .answer-matrix td:nth-child(2),.answer-matrix td:last-child {justify-self:end}
+  .answer-matrix td[data-label] {display:flex;justify-content:space-between;gap:10px}
+  .answer-matrix td[data-label]::before {content:attr(data-label);color:var(--text-secondary);max-width:52%}
+  .answer-matrix td:nth-child(3),.answer-matrix td:nth-child(4) {grid-column:1/-1}
+  .answer-matrix td:nth-child(5) {justify-content:flex-start}
+}

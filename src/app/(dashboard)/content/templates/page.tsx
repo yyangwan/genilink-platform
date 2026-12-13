@@ -1,4 +1,6 @@
 "use client";
+import { templateType } from "@/lib/workspace-labels";
+
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { Suspense, useCallback, useState } from "react";
@@ -37,7 +39,7 @@ const inputStyle: React.CSSProperties = {
   outline: "none",
 };
 
-const CATEGORIES = ["社交媒体", "博客文章", "产品描述", "广告文案", "邮件营销", "其他"] as const;
+const CATEGORIES = ["指南","社交媒体", "博客文章", "产品描述", "广告文案", "邮件营销", "其他"] as const;
 
 function TemplatesInner() {
   const {
@@ -104,7 +106,7 @@ function TemplatesInner() {
     setEditingId(t.id);
     setFormName(t.name);
     setFormDesc(t.description ?? "");
-    setFormCategory(t.category ?? "");
+    setFormCategory(t.category?templateType(t.category):"");
     setFormContent(t.content ?? "");
     setFormVariables(t.variables?.join(", ") ?? "");
     setShowForm(true);
@@ -156,8 +158,8 @@ function TemplatesInner() {
     }
   };
 
-  const filtered = filterCat === "all" ? templates : templates.filter((t) => t.category === filterCat);
-  const categories = [...new Set(templates.map((t) => t.category).filter(Boolean))];
+  const filtered = filterCat === "all" ? templates : templates.filter((t) => templateType(t.category) === filterCat);
+  const categories = [...new Set(templates.map((t) => t.category).filter(Boolean).map(templateType))];
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -203,7 +205,7 @@ function TemplatesInner() {
             全部
           </button>
           {categories.map((cat) => (
-            <button key={cat} onClick={() => setFilterCat(cat!)}
+            <button key={templateType(cat)} onClick={() => setFilterCat(cat!)}
               className="text-xs px-3 py-1 rounded-full"
               style={{
                 background: filterCat === cat ? "color-mix(in srgb, var(--color-primary) 12%, transparent)" : "var(--bg-primary)",
@@ -212,7 +214,7 @@ function TemplatesInner() {
                 fontFamily: "var(--font-body)", cursor: "pointer",
               }}
             >
-              {cat}
+              {templateType(cat)}
             </button>
           ))}
         </div>
@@ -352,7 +354,7 @@ function TemplatesInner() {
                       <span className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
                         style={{ background: "var(--bg-hover)", color: "var(--text-muted)", fontFamily: "var(--font-body)" }}
                       >
-                        {t.category}
+                        {templateType(t.category)}
                       </span>
                     )}
                   </div>

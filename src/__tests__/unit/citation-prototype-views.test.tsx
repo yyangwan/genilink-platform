@@ -36,8 +36,8 @@ describe("confirmed eight-page citation prototype navigation", () => {
   it("shows all eight decision steps instead of the former analytics menu", () => {
     render(<CitationViewNav value="overview" onChange={vi.fn()} />);
     expect(screen.getAllByRole("button")).toHaveLength(8);
-    expect(screen.getByRole("button", { name: /来源文章库/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /行动效果复测/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /引用来源库/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /效果复测/ })).toBeTruthy();
   });
 
   it("does not turn zero analyzed characters into a brand action", () => {

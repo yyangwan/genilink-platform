@@ -20,11 +20,11 @@ export default async function QuickChecksPage() {
           <h1>官网快检</h1>
           <p className="quick-checks__muted">查看从微信小程序保存的官网报告。</p>
         </div>
-        {process.env.MINI_PROGRAM_BINDING_ENABLED === 'true' && (
+        {process.env.MINI_PROGRAM_BINDING_ENABLED === 'true' ? (
           <Link className="dashboard-button dashboard-button--secondary" href="/quick-checks/link-wechat">
             <Link2 size={16} aria-hidden="true" />关联微信小程序
           </Link>
-        )}
+        ) : <span className="quick-checks__muted">微信关联暂未开放</span>}
       </header>
       <section className="quick-checks__panel" aria-labelledby="saved-reports">
         <h2 className="quick-checks__panel-title" id="saved-reports">已保存的报告</h2>

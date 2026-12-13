@@ -1,0 +1,100 @@
+html[data-theme='light'] {
+  --bg-base: #f5f7fa;
+  --bg-input: #f5f7fa;
+  --bg-card: #fff;
+  --bg-sidebar: #fff;
+  --bg-elevated: #f2f7f7;
+  --bg-hover: #edf5f5;
+  --text-primary: #122137;
+  --text-secondary: #576478;
+  --text-muted: #667488;
+  --border: #e2e7ed;
+  --border-strong: #d7dee6;
+  --color-primary: #007763;
+  --color-primary-hover: #006954;
+  --color-primary-dim: #e6f5f1;
+  --color-ai-accent: #6852bd;
+  --color-warning: #995000;
+  --color-error: #b43c42;
+  --color-success: #007763;
+  color-scheme: light;
+}
+html:not([data-theme='light']) {
+  --text-muted: #97a4b6;
+  --color-ai-accent: #b4a9ff;
+  --text-secondary: #aab5c7;
+  color-scheme: dark;
+}
+
+#main-content {
+  min-width: 0;
+  --text-sectionHeading: 28px;
+}
+#main-content :is(.citation-page-head, .workbench, .u) h1 {
+  font-size: clamp(23px, 2vw, 28px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+#main-content :is(.workbench-card, .citation-panel, .v4-panel, .dashboard-surface, .comparison-card) {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  box-shadow: 0 2px 5px #152d4610;
+}
+#main-content :is(.citation-panel, .workbench-card, .v4-panel) h2 {
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 650;
+}
+.related-links {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.related-links a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 960px) {
+  #main-content > div:has(> .related-links) {
+    flex-wrap: wrap;
+    height: auto !important;
+    padding-block: 6px;
+    row-gap: 5px !important;
+  }
+  .related-links {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    line-height: 26px;
+  }
+}
+@media print {
+  body:has(.audit-v4)
+    :is(aside, nav, .citation-page-actions, button, #main-content > div:has(> .related-links)) {
+    display: none !important;
+  }
+  body:has(.audit-v4) #main-content,
+  body:has(.audit-v4) #main-content > div {
+    padding: 0 !important;
+    max-width: none;
+  }
+  body:has(.audit-v4) {
+    background: white;
+    color: black;
+    --bg-base: white;
+    --bg-card: white;
+    --text-primary: black;
+    --text-secondary: #333;
+    --text-muted: #555;
+  }
+  .audit-v4 :is(tr, .v4-panel, h2) {
+    break-inside: avoid;
+  }
+}

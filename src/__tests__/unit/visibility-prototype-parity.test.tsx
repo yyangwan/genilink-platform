@@ -55,7 +55,7 @@ it('shows the v4 launch and an idle summary without starting any capture', async
   dashboard(empty);
   render(<VisibilityPage />);
   await screen.findByText('1 个提示词 × 5 个平台');
-  expect(screen.getByRole('heading', { name: '可见性分析' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '可见性监测' })).toBeInTheDocument();
   expect(screen.getByText('当前项目暂无采集记录。')).toBeInTheDocument();
   expect(screen.queryByLabelText('对比品牌')).not.toBeInTheDocument();
   expect(vi.mocked(fetch).mock.calls).toHaveLength(1);

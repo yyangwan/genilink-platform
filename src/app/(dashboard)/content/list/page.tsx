@@ -1,528 +1,346 @@
-"use client";
+'use client';
+import { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { CalendarDays, Plus, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Heading, Status, Feedback, Modal } from '@/components/ui/workspace-controls';
+import { states, platformName } from '@/lib/workspace-labels';
+import { useSectionFetch } from '@/components/dashboard/use-section-fetch';
+import { useProject } from '@/components/project/project-context';
+import { SubscriptionRequiredState } from '@/components/billing/subscription-required-state';
+import { formatDateInTimeZone } from '@/lib/time';
+import { useSearchParams } from 'next/navigation';
+import { prepareBatch, runBatch, type Job, type Result, type Piece } from '@/lib/content/batch';
 
-import React, { Suspense, useCallback, useMemo, useState } from "react";
-import { Plus, FileText, Search, Trash2, Send, CheckSquare, Square } from "lucide-react";
-import Link from "next/link";
-import { useSectionFetch } from "@/components/dashboard/use-section-fetch";
-import { useProject } from "@/components/project/project-context";
-import { formatDateInTimeZone } from "@/lib/time";
-import { SubscriptionRequiredState } from "@/components/billing/subscription-required-state";
-
-interface ContentItem {
-  id: string;
-  title: string;
-  platform: string;
-  status: string;
-  createdAt: string;
-  qualityScore?: number | null;
-  scheduledAt?: string | null;
-}
-
-interface ContentListData {
-  items: ContentItem[];
-  total: number;
-}
-
-// 10-status badge system
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  draft:      { label: "草稿",     color: "var(--text-secondary)", bg: "var(--bg-hover)" },
-  generating: { label: "生成中",   color: "var(--color-primary)", bg: "color-mix(in srgb, var(--color-primary) 12%, transparent)" },
-  review:     { label: "审核中",   color: "var(--color-warning)", bg: "color-mix(in srgb, var(--color-warning) 12%, transparent)" },
-  approved:   { label: "已审核",   color: "var(--color-success)", bg: "color-mix(in srgb, var(--color-success) 10%, transparent)" },
-  scheduled:  { label: "已排期",   color: "color-mix(in srgb, var(--color-primary) 80%, white)", bg: "color-mix(in srgb, var(--color-primary) 12%, transparent)" },
-  publishing: { label: "发布中",   color: "var(--color-primary)", bg: "color-mix(in srgb, var(--color-primary) 15%, transparent)" },
-  published:  { label: "已发布",   color: "var(--color-success)", bg: "color-mix(in srgb, var(--color-success) 12%, transparent)" },
-  failed:     { label: "发布失败", color: "var(--color-error)",   bg: "color-mix(in srgb, var(--color-error) 12%, transparent)" },
-  archived:   { label: "已归档",   color: "var(--text-muted)",    bg: "var(--bg-hover)" },
-  processing: { label: "处理中",   color: "var(--color-warning)", bg: "color-mix(in srgb, var(--color-warning) 10%, transparent)" },
-};
-
-const PLATFORM_LABELS: Record<string, string> = {
-  wechat: "微信",
-  weibo: "微博",
-  douyin: "抖音",
-  xiaohongshu: "小红书",
-  toutiao: "头条",
-  zhihu: "知乎",
-};
-
-function StatusBadge({ status }: { status: string }) {
-  const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.draft;
+type Filter = { q: string; platform: string; status: string; page: number };
+const format = (v: string) => formatDateInTimeZone(v, { includeYear: false });
+function SearchBox({ name, value, update }: { name: string; value: string; update: (q: string) => void }) {
   return (
-    <span
-      className="text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap"
-      style={{ color: cfg.color, background: cfg.bg, fontFamily: "var(--font-body)" }}
-    >
-      {cfg.label}
-    </span>
+    <label className="u-search">
+      <Search size={16} />
+      <input
+        type="search"
+        aria-label={name}
+        value={value}
+        placeholder={name}
+        onChange={(e) => update(e.target.value)}
+      />
+    </label>
   );
 }
-
-function ContentListInner() {
-  const { currentProjectId } = useProject();
-  const listUrl = currentProjectId
-    ? `/api/content?projectId=${currentProjectId}`
-    : null;
-  const { data, loading, error, locked, refetch } = useSectionFetch<{ data: ContentListData }>(listUrl);
-
-  const allItems = data?.data?.items ?? [];
-  const total = data?.data?.total ?? 0;
-
-  // Filters
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [platformFilter, setPlatformFilter] = useState("all");
-
-  // Bulk select
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkLoading, setBulkLoading] = useState(false);
-
-  // Derived data
-  const platforms = useMemo(() => {
-    const set = new Set(allItems.map((i) => i.platform).filter(Boolean));
-    return Array.from(set);
-  }, [allItems]);
-
-  const filtered = useMemo(() => {
-    let items = allItems;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      items = items.filter((i) => (i.title ?? "").toLowerCase().includes(q));
-    }
-    if (statusFilter !== "all") {
-      items = items.filter((i) => i.status === statusFilter);
-    }
-    if (platformFilter !== "all") {
-      items = items.filter((i) => i.platform === platformFilter);
-    }
-    return items;
-  }, [allItems, search, statusFilter, platformFilter]);
-
-  const allSelected = filtered.length > 0 && filtered.every((i) => selected.has(i.id));
-
-  const toggleSelect = useCallback((id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const toggleAll = useCallback(() => {
-    if (allSelected) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(filtered.map((i) => i.id)));
-    }
-  }, [allSelected, filtered]);
-
-  const handleBulkDelete = async () => {
-    if (selected.size === 0 || !currentProjectId) return;
-    if (!confirm(`确定要删除选中的 ${selected.size} 篇内容吗？`)) return;
-    setBulkLoading(true);
-    try {
-      await Promise.all(
-        Array.from(selected).map((id) =>
-          fetch(`/api/content/${id}?projectId=${currentProjectId}`, { method: "DELETE" })
-        )
-      );
-      setSelected(new Set());
-      refetch();
-    } catch {
-      alert("批量删除失败");
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
-  const handleBulkPublish = async () => {
-    if (selected.size === 0 || !currentProjectId) return;
-    if (!confirm(`确定要发布选中的 ${selected.size} 篇内容吗？`)) return;
-    setBulkLoading(true);
-    try {
-      const publishJobs = await Promise.all(
-        Array.from(selected).map(async (id) => {
-          const detailRes = await fetch(`/api/content/${id}?projectId=${currentProjectId}`);
-          if (!detailRes.ok) throw new Error("Failed to load content details");
-          const detailJson = await detailRes.json();
-          const platformContents = detailJson.data?.platformContents ?? [];
-          if (!Array.isArray(platformContents) || platformContents.length === 0) {
-            throw new Error("No platform content to publish");
-          }
-          return platformContents.map((pc: { id: string }) =>
-            fetch(`/api/publish/${pc.id}?projectId=${currentProjectId}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ projectId: currentProjectId }),
-            })
-          );
-        })
-      );
-      await Promise.all(publishJobs.flat());
-      setSelected(new Set());
-      refetch();
-    } catch {
-      alert("批量发布失败");
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
+function Pager({
+  current,
+  count,
+  update,
+}: {
+  current: number;
+  count: number;
+  update: (p: Partial<Filter>) => void;
+}) {
+  if (count <= 1) return null;
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1
-            className="text-xl font-semibold"
-            style={{ color: "var(--text-primary)", fontFamily: "var(--font-display)" }}
-          >
-            内容列表
-          </h1>
-          <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-            {loading ? "加载中..." : `共 ${total} 篇内容${filtered.length !== total ? `，筛选 ${filtered.length}` : ""}`}
-          </p>
-        </div>
-        <Link
-          href="/content/new"
-          className="inline-flex items-center gap-1.5 text-sm font-medium px-4 py-2 rounded-lg"
-          style={{
-            background: "var(--color-primary)",
-            color: "white",
-            fontFamily: "var(--font-body)",
-            textDecoration: "none",
-          }}
-        >
-          <Plus size={14} />
-          新建内容
-        </Link>
-      </div>
-
-      {/* Search + Filters */}
-      <div className="flex items-center gap-3 flex-wrap">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[200px] max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }} />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索标题..."
-            className="w-full"
-            style={{
-              paddingLeft: 32,
-              paddingRight: 12,
-              paddingTop: 7,
-              paddingBottom: 7,
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border)",
-              background: "var(--bg-card)",
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-body)",
-              fontSize: 13,
-              outline: "none",
-            }}
-            onFocus={(e) => (e.currentTarget.style.borderColor = "var(--color-primary)")}
-            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-          />
-        </div>
-
-        {/* Status filter */}
-        <div className="flex items-center gap-1 flex-wrap">
-          <button
-            onClick={() => setStatusFilter("all")}
-            className="text-xs px-2.5 py-1 rounded-full"
-            style={{
-              background: statusFilter === "all" ? "color-mix(in srgb, var(--color-primary) 12%, transparent)" : "transparent",
-              color: statusFilter === "all" ? "var(--color-primary)" : "var(--text-muted)",
-              border: "none",
-              fontFamily: "var(--font-body)",
-              cursor: "pointer",
-            }}
-          >
-            全部状态
-          </button>
-          {Object.entries(STATUS_CONFIG).slice(0, 5).map(([key, cfg]) => (
-            <button
-              key={key}
-              onClick={() => setStatusFilter(key)}
-              className="text-xs px-2.5 py-1 rounded-full"
-              style={{
-                background: statusFilter === key ? cfg.bg : "transparent",
-                color: statusFilter === key ? cfg.color : "var(--text-muted)",
-                border: "none",
-                fontFamily: "var(--font-body)",
-                cursor: "pointer",
-              }}
-            >
-              {cfg.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Platform filter */}
-        {platforms.length > 1 && (
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPlatformFilter("all")}
-              className="text-xs px-2.5 py-1 rounded-full"
-              style={{
-                background: platformFilter === "all" ? "color-mix(in srgb, var(--color-primary) 12%, transparent)" : "transparent",
-                color: platformFilter === "all" ? "var(--color-primary)" : "var(--text-muted)",
-                border: "none",
-                fontFamily: "var(--font-body)",
-                cursor: "pointer",
-              }}
-            >
-              全部平台
-            </button>
-            {platforms.map((p) => (
-              <button
-                key={p}
-                onClick={() => setPlatformFilter(p)}
-                className="text-xs px-2.5 py-1 rounded-full"
-                style={{
-                  background: platformFilter === p ? "color-mix(in srgb, var(--color-primary) 12%, transparent)" : "transparent",
-                  color: platformFilter === p ? "var(--color-primary)" : "var(--text-muted)",
-                  border: "none",
-                  fontFamily: "var(--font-body)",
-                  cursor: "pointer",
-                }}
-              >
-                {PLATFORM_LABELS[p] ?? p}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Bulk actions bar */}
-      {selected.size > 0 && (
-        <div
-          className="flex items-center gap-3 px-4 py-2 rounded-lg"
-          style={{ background: "color-mix(in srgb, var(--color-primary) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)" }}
-        >
-          <span className="text-xs font-medium" style={{ color: "var(--color-primary)", fontFamily: "var(--font-body)" }}>
-            已选 {selected.size} 篇
-          </span>
-          <button
-            onClick={handleBulkPublish}
-            disabled={bulkLoading}
-            className="text-xs font-medium px-3 py-1 rounded-md inline-flex items-center gap-1"
-            style={{
-              background: "var(--color-primary)",
-              color: "white",
-              border: "none",
-              fontFamily: "var(--font-body)",
-              cursor: bulkLoading ? "wait" : "pointer",
-              opacity: bulkLoading ? 0.6 : 1,
-            }}
-          >
-            <Send size={11} />
-            批量发布
-          </button>
-          <button
-            onClick={handleBulkDelete}
-            disabled={bulkLoading}
-            className="text-xs font-medium px-3 py-1 rounded-md inline-flex items-center gap-1"
-            style={{
-              background: "transparent",
-              color: "var(--color-error)",
-              border: "1px solid var(--color-error)",
-              fontFamily: "var(--font-body)",
-              cursor: bulkLoading ? "wait" : "pointer",
-              opacity: bulkLoading ? 0.6 : 1,
-            }}
-          >
-            <Trash2 size={11} />
-            批量删除
-          </button>
-          <button
-            onClick={() => setSelected(new Set())}
-            className="text-xs ml-auto"
-            style={{ color: "var(--text-muted)", background: "none", border: "none", cursor: "pointer", fontFamily: "var(--font-body)" }}
-          >
-            取消选择
-          </button>
-        </div>
-      )}
-
-      {/* Table */}
-      <div
-        style={{
-          background: "var(--bg-card)",
-          border: "1px solid var(--border)",
-          borderRadius: "12px",
-          overflow: "hidden",
-        }}
-      >
-        {loading ? (
-          <div className="space-y-0">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="flex items-center gap-4 px-5 py-3"
-                style={{ borderBottom: i < 5 ? "1px solid var(--border)" : undefined }}
-              >
-                <div className="h-4 w-4/6 rounded animate-skeleton-pulse" style={{ background: "var(--bg-hover)" }} />
-                <div className="h-4 w-16 rounded animate-skeleton-pulse" style={{ background: "var(--bg-hover)" }} />
-              </div>
-            ))}
-          </div>
-        ) : locked ? (
-          <SubscriptionRequiredState feature="内容管理" className="py-4" />
-        ) : error ? (
-          <div className="py-12 text-center">
-            <p className="text-sm" style={{ color: "var(--color-error)", fontFamily: "var(--font-body)" }}>
-              加载失败
-            </p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <FileText size={32} className="mx-auto mb-3" style={{ color: "var(--text-muted)" }} />
-            <p className="text-sm" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-              {allItems.length === 0 ? "还没有内容" : "没有匹配的内容"}
-            </p>
-            {allItems.length === 0 && (
-              <Link
-                href="/content/new"
-                className="inline-flex items-center gap-1.5 text-sm font-medium mt-3 px-4 py-2 rounded-lg"
-                style={{
-                  background: "var(--color-primary)",
-                  color: "white",
-                  fontFamily: "var(--font-body)",
-                  textDecoration: "none",
-                }}
-              >
-                <Plus size={14} />
-                创建第一篇内容
-              </Link>
-            )}
-          </div>
-        ) : (
-          <table className="w-full" style={{ borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                <th className="w-10 px-3 py-3">
-                  <button onClick={toggleAll} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-                    {allSelected ? (
-                      <CheckSquare size={15} style={{ color: "var(--color-primary)" }} />
-                    ) : (
-                      <Square size={15} style={{ color: "var(--text-muted)" }} />
-                    )}
-                  </button>
-                </th>
-                <th className="text-left text-xs font-medium px-3 py-3" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-                  标题
-                </th>
-                <th className="text-left text-xs font-medium px-3 py-3" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-                  状态
-                </th>
-                <th className="text-left text-xs font-medium px-3 py-3" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-                  平台
-                </th>
-                <th className="text-left text-xs font-medium px-3 py-3" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-                  质量
-                </th>
-                <th className="text-left text-xs font-medium px-3 py-3" style={{ color: "var(--text-muted)", fontFamily: "var(--font-body)" }}>
-                  创建时间
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((item) => (
-                <tr
-                  key={item.id}
-                  className="group"
-                  style={{
-                    borderBottom: "1px solid var(--border)",
-                    background: selected.has(item.id) ? "color-mix(in srgb, var(--color-primary) 5%, transparent)" : undefined,
-                  }}
-                >
-                  <td className="px-3 py-2.5">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); toggleSelect(item.id); }}
-                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}
-                    >
-                      {selected.has(item.id) ? (
-                        <CheckSquare size={15} style={{ color: "var(--color-primary)" }} />
-                      ) : (
-                        <Square size={15} className="opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: "var(--text-muted)" }} />
-                      )}
-                    </button>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <Link
-                      href={`/content/${item.id}/edit`}
-                      className="text-sm"
-                      style={{
-                        color: "var(--text-primary)",
-                        fontFamily: "var(--font-body)",
-                        textDecoration: "none",
-                      }}
-                    >
-                      {item.title || "无标题"}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <StatusBadge status={item.status} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {item.platform ? (
-                      <span className="text-xs px-2 py-0.5 rounded-full"
-                        style={{
-                          background: "var(--bg-hover)",
-                          color: "var(--text-secondary)",
-                          fontFamily: "var(--font-body)",
-                        }}
-                      >
-                        {PLATFORM_LABELS[item.platform] ?? item.platform}
-                      </span>
-                    ) : (
-                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>—</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span
-                      className="text-sm"
-                      style={{
-                        color: item.qualityScore != null
-                          ? item.qualityScore >= 80 ? "var(--color-success)"
-                            : item.qualityScore >= 60 ? "var(--color-warning)"
-                            : "var(--text-primary)"
-                          : "var(--text-muted)",
-                        fontFamily: "var(--font-mono)",
-                      }}
-                    >
-                      {item.qualityScore != null ? item.qualityScore.toFixed(0) : "—"}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span className="text-xs" style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-                      {formatDateInTimeZone(item.createdAt)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+    <div className="u-actions u-pager">
+      <button disabled={current <= 1} onClick={() => update({ page: current - 1 })}>
+        <ChevronLeft size={14} />
+        上一页
+      </button>
+      <span>
+        {current} / {count}
+      </span>
+      <button disabled={current >= count} onClick={() => update({ page: current + 1 })}>
+        下一页
+        <ChevronRight size={14} />
+      </button>
     </div>
   );
 }
-
+function ContentList({ projectId }: { projectId: string }) {
+  const search = useSearchParams();
+  const f: Filter = {
+    q: search.get('q') || '',
+    platform: search.get('platform') || '',
+    status: search.get('status') || '',
+    page: Number(search.get('page')) || 1,
+  };
+  const update = (patch: Partial<Filter>) => {
+    const next = { ...f, page: 1, ...patch },
+      params = new URLSearchParams(search.toString());
+    for (const [key, value] of Object.entries(next)) {
+      if (!value || (key === 'page' && value === 1)) params.delete(key);
+      else params.set(key, String(value));
+    }
+    history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+  };
+  const { data, locked, loading, error, refetch } = useSectionFetch<{
+    data: { items: Piece[]; total: number };
+  }>('/api/content?projectId=' + encodeURIComponent(projectId));
+  const docs = (data?.data?.items ?? []).map((x) => ({
+    ...x,
+    title: x.title || '无标题',
+    platformContents: x.platformContents?.length
+      ? x.platformContents
+      : (x.platforms || [x.platform])
+          .filter(Boolean)
+          .map((platform) => ({ platform, id: '', status: x.status })),
+  }));
+  const [selected, pick] = useState<string[]>([]),
+    [job, queue] = useState<Job | null>(null),
+    [results, report] = useState<Result | null>(null),
+    [busy, wait] = useState(false),
+    [problem, fail] = useState('');
+  const rows = docs.filter(
+    (d) =>
+      (!f.status || d.status === f.status) &&
+      d.title.toLowerCase().includes(f.q.trim().toLowerCase()) &&
+      (!f.platform || d.platformContents.some((c) => c.platform === f.platform)),
+  );
+  const count = Math.ceil(rows.length / 10),
+    current = Math.max(1, Math.min(f.page, count)),
+    items = rows.slice((current - 1) * 10, current * 10);
+  function filter(patch: Partial<Filter>) {
+    update(patch);
+    pick([]);
+    report(null);
+  }
+  const picked = items.filter((d) => selected.includes(d.id));
+  const channels = (d: Piece) =>
+    d.platformContents?.map((pc) => platformName(pc.platform)).join('、') || '未指定';
+  async function prepare(type: Job['type']) {
+    if (busy) return;
+    wait(true);
+    fail('');
+    report(null);
+    try {
+      queue(await prepareBatch(type, picked, projectId, f.platform));
+    } catch {
+      fail('无法核对选中的稿件和平台，请刷新后重试。未提交操作。');
+    } finally {
+      wait(false);
+    }
+  }
+  async function execute() {
+    if (!job || busy) return;
+    wait(true);
+    try {
+      const result = await runBatch(job, projectId);
+      report(result);
+      pick([...new Set(result.failed.map((x) => x.d.id))]);
+      queue(null);
+      refetch();
+    } finally {
+      wait(false);
+    }
+  }
+  if (locked) return <SubscriptionRequiredState feature="内容管理" className="py-4" />;
+  if (error && !results)
+    return (
+      <Feedback error>
+        读取内容失败 <button onClick={refetch}>重新加载</button>
+      </Feedback>
+    );
+  return (
+    <div className="u">
+      <Heading
+        title="内容列表"
+        sub={'共 ' + (data?.data?.total ?? docs.length) + ' 篇稿件 · 管理各平台内容与发布进度'}
+      >
+        <Link className="primary" href="/content/new">
+          <Plus size={16} />
+          新建内容
+        </Link>
+      </Heading>
+      <fieldset className="u-card min-w-0" disabled={busy || loading}>
+        {problem && <Feedback error>{problem}</Feedback>}
+        {(busy || loading) && (
+          <p className="u-pad" role="status">
+            {busy ? '正在核对操作结果…' : '正在加载稿件…'}
+          </p>
+        )}
+        <div className="u-row u-pad">
+          <SearchBox name="搜索标题" value={f.q} update={(q) => filter({ q })} />
+          <div className="u-actions">
+            <select
+              aria-label="发布平台"
+              value={f.platform}
+              onChange={(e) => filter({ platform: e.target.value })}
+            >
+              <option value="">全部平台</option>
+              {[...new Set(docs.flatMap((d) => d.platformContents.map((x) => x.platform)))].map((p) => (
+                <option key={p} value={p}>
+                  {platformName(p)}
+                </option>
+              ))}
+            </select>
+            <Link href="/content/calendar">
+              <CalendarDays size={15} />
+              内容日历
+            </Link>
+          </div>
+        </div>
+        <div className="u-tabs">
+          {['', 'draft', 'scheduled', 'published', 'failed'].map((k) => (
+            <button key={k} aria-pressed={f.status === k} onClick={() => filter({ status: k })}>
+              {states[k] || '全部状态'} <small>{docs.filter((x) => !k || x.status === k).length}</small>
+            </button>
+          ))}
+          <select aria-label="更多状态" value={f.status} onChange={(e) => filter({ status: e.target.value })}>
+            <option value="">更多状态</option>
+            {Object.entries(states).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+        {results && (
+          <div className="u-pad u-result" role="status">
+            <div className="u-row">
+              <strong>批量{results.type}结果</strong>
+              <button className="u-icon" onClick={() => report(null)}>
+                收起
+              </button>
+            </div>
+            {results.done.map(({ d, pc, status, reason }, i) => (
+              <div key={i} className="u-row">
+                <span>
+                  {d.title} · {pc ? platformName(pc.platform) : channels(d)}
+                </span>
+                <Status
+                  code={
+                    status === '失败'
+                      ? 'failed'
+                      : status === '成功'
+                        ? 'published'
+                        : status === '待核实'
+                          ? 'scheduled'
+                          : 'draft'
+                  }
+                >
+                  {status} {reason}
+                </Status>
+              </div>
+            ))}
+            {results.failed.length > 0 && (
+              <button
+                className="primary"
+                onClick={() => queue({ type: results.type, tasks: results.failed })}
+              >
+                仅重试失败项（{results.failed.length}）
+              </button>
+            )}
+          </div>
+        )}
+        {picked.length > 0 && (
+          <div className="u-row u-bar">
+            <strong>已选 {picked.length} 篇</strong>
+            <div className="u-actions">
+              <button onClick={() => pick([])}>取消选择</button>
+              <button onClick={() => prepare('删除')} className="danger">
+                批量删除
+              </button>
+              <button onClick={() => prepare('发布')} className="primary">
+                批量发布
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="u-doc u-columns">
+          <input
+            type="checkbox"
+            aria-label="全选当前页"
+            checked={!!items.length && picked.length === items.length}
+            disabled={!items.length}
+            onChange={(e) => {
+              report(null);
+              pick(e.target.checked ? items.map((d) => d.id) : []);
+            }}
+          />
+          <span>稿件标题</span>
+          <span>状态</span>
+          <span>发布平台</span>
+          <span>质量分</span>
+          <span>创建时间</span>
+          <span>操作</span>
+        </div>
+        {items.map((d) => (
+          <div key={d.id} className={'u-doc ' + (selected.includes(d.id) ? 'chosen' : '')}>
+            <input
+              type="checkbox"
+              aria-label={'选择' + d.title}
+              checked={selected.includes(d.id)}
+              onChange={(e) => {
+                report(null);
+                pick(e.target.checked ? [...selected, d.id] : selected.filter((id) => id !== d.id));
+              }}
+            />
+            <Link className="u-title" href={'/content/' + d.id + '/edit?' + search.toString()}>
+              {d.title}
+            </Link>
+            <Status code={d.status} />
+            <small>{channels(d)}</small>
+            <span className="score">{d.qualityScore ?? '—'}</span>
+            <small>{format(d.createdAt)}</small>
+            <Link href={'/content/' + d.id + '/edit?' + search.toString()}>编辑</Link>
+          </div>
+        ))}
+        {!loading && !items.length && (
+          <div className="u-empty">
+            没有符合条件的稿件{' '}
+            <button onClick={() => filter({ status: '', q: '', platform: '' })}>清空筛选</button>
+          </div>
+        )}
+        <Pager current={current} count={count} update={filter} />
+      </fieldset>
+      {job && (
+        <Modal
+          title={'确认批量' + job.type}
+          onClose={() => {
+            if (!busy) queue(null);
+          }}
+        >
+          <p>
+            {job.type === '删除'
+              ? '将删除整篇稿件及以下平台版本，删除后无法恢复。'
+              : '逐项核对稿件与目标平台。已发布、排期中及审核中的内容会跳过。'}
+          </p>
+          {busy && <p role="status">正在提交，请稍候…</p>}
+          {job.tasks.map(({ d, pc }, i) => (
+            <div className="u-item" key={i}>
+              <b>{d.title}</b>
+              <small>
+                {pc ? platformName(pc.platform) : channels(d)} ·{' '}
+                {states[pc?.status || d.status] || '状态待核实'}
+              </small>
+            </div>
+          ))}
+          <div className="u-actions end">
+            <button
+              onClick={() => {
+                if (!busy) queue(null);
+              }}
+            >
+              取消
+            </button>
+            <button className={job.type === '删除' ? 'danger' : 'primary'} disabled={busy} onClick={execute}>
+              确认{job.type}（{job.tasks.length} 项）
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+function CurrentList() {
+  const { currentProjectId, loading } = useProject();
+  return currentProjectId ? (
+    <ContentList key={currentProjectId} projectId={currentProjectId} />
+  ) : (
+    <p>{loading ? '加载中…' : '请先选择项目'}</p>
+  );
+}
 export default function ContentListPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-5">
-          <div className="h-10 w-48 rounded animate-skeleton-pulse" style={{ background: "var(--bg-hover)" }} />
-          <div className="h-64 rounded-xl animate-skeleton-pulse" style={{ background: "var(--bg-hover)" }} />
-        </div>
-      }
-    >
-      <ContentListInner />
+    <Suspense fallback={<p>读取稿件…</p>}>
+      <CurrentList />
     </Suspense>
   );
 }

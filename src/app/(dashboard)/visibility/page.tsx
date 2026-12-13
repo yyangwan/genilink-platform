@@ -50,7 +50,7 @@ function ProjectVisibility({ projectId }: { projectId: string }) {
   const latestTerminal = latest && latest.id === latestId && ['completed', 'partial', 'failed'].includes(latest.status);
   const taskState = active ? 'running' : latestId && !current && !(launchStatus.error && latestTerminal) ? 'checking' : 'idle';
   return <div className="audit-workspace citation-workspace visibility-collection audit-v4">
-    <header className="citation-page-head"><div><span>VISIBILITY COLLECTION</span><h1>可见性分析</h1>
+    <header className="citation-page-head"><div><span>VISIBILITY COLLECTION</span><h1>可见性监测</h1>
       <p>发起一次采集，核对每个平台的原始结果。</p></div>
       <div className="citation-page-actions">
         <Link className="dashboard-button dashboard-button--secondary" href={'/audits?project=' + encodeURIComponent(projectId)}>历史审计</Link>

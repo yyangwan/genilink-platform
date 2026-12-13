@@ -1,5 +1,6 @@
 "use client";
 
+import {confirmDraftExit} from "@/components/content/draft-exit";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { FolderKanban, ChevronDown, Check, Plus, X } from "lucide-react";
 import { useProject } from "./project-context";
@@ -16,7 +17,7 @@ export function ProjectSelector() {
 
   const handleSelect = useCallback(
     (id: string) => {
-      selectProject(id);
+      if(!confirmDraftExit())return;selectProject(id);
       setOpen(false);
       addToast({ type: "success", title: "已切换项目" });
     },
